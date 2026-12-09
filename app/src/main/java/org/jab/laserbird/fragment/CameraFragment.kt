@@ -20,6 +20,8 @@
 package org.jab.laserbird.fragment
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
@@ -36,6 +38,10 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.navigation.Navigation
 import org.jab.laserbird.HandLandmarkerHelper
@@ -120,6 +126,8 @@ class CameraFragment : Fragment(), HandLandmarkerHelper.LandmarkerListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        setUpPrivacyLink()
+
         // Initialize our background executor
         backgroundExecutor = Executors.newSingleThreadExecutor()
 
@@ -136,6 +144,32 @@ class CameraFragment : Fragment(), HandLandmarkerHelper.LandmarkerListener {
                 runningMode = RunningMode.LIVE_STREAM,
                 handLandmarkerHelperListener = this
             )
+        }
+    }
+
+    // The privacy policy opens in the user's browser; the app itself has no
+    // network access.
+    private fun setUpPrivacyLink() {
+        val link = fragmentCameraBinding.privacyLink
+        val margin = link.resources.getDimensionPixelSize(R.dimen.privacy_link_margin)
+        ViewCompat.setOnApplyWindowInsetsListener(link) { v, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                leftMargin = bars.left + margin
+                rightMargin = bars.right + margin
+                bottomMargin = bars.bottom + margin
+            }
+            windowInsets
+        }
+        link.setOnClickListener {
+            val intent = Intent(Intent.ACTION_VIEW, getString(R.string.privacy_policy_url).toUri())
+            try {
+                startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(requireContext(), R.string.privacy_policy_url, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

@@ -8,57 +8,49 @@ happens to information when you use the app.
 
 ## Summary
 
-- Laser Bird has no accounts, ads, in-app purchases or analytics of its own.
-- Camera images are processed on your device and are never stored or sent anywhere.
-- The hand-tracking library the app uses (Google MediaPipe) sends Google
-  anonymous technical usage statistics, described below.
+Laser Bird does not collect, store or share any personal or usage data.
+It has no accounts, ads, in-app purchases or analytics, and it does not
+have permission to use the internet.
 
 ## Camera
 
 Laser Bird asks for camera permission so it can find your hands and draw
 lightsabers over them. Each camera frame is analyzed on your device by the
-MediaPipe hand-tracking model and then discarded. Laser Bird does not save,
-record or upload images, video or hand positions, and nothing from the camera
-leaves your device.
+Google MediaPipe hand-tracking model and then discarded. Laser Bird does not
+save, record or upload images, video or hand positions.
 
-## Information the app does not collect
+## No network access
 
-Laser Bird does not collect your name, email address, contacts, location,
-photos, files, advertising ID or any other personal information. It does not
-store any data of its own on your device, and app data is excluded from
+Starting with version 1.0.7, Laser Bird does not request Android's internet
+permission, so nothing from the app can leave your device.
+
+The MediaPipe hand-tracking library includes built-in logging that would
+otherwise send Google technical usage statistics, such as the app version,
+which MediaPipe task ran, processing speed and error codes. Laser Bird turns
+this off by removing the app's network permissions and the library's upload
+component, so these statistics are never sent. Version 1.0.6 and earlier did
+not include this change.
+
+The "Privacy" link in the app opens this page in your web browser. Your
+browser's own privacy policy applies to that visit.
+
+## Information stored on your device
+
+Laser Bird does not save any data of its own, and app data is excluded from
 Android backups and device transfers.
 
-## Technical usage statistics sent by Google MediaPipe
+## Children
 
-Laser Bird uses Google's MediaPipe library for hand tracking. MediaPipe
-includes built-in logging that sends technical usage and performance
-statistics to Google using Google's data transport library. Based on the
-library's code, these reports contain information such as:
-
-- the app's package name and version, and the MediaPipe version;
-- the platform and operating system version;
-- which MediaPipe task ran (hand landmarking), and when a session starts and ends;
-- performance figures, such as start-up time, processing latency and the
-  number of frames processed or dropped;
-- error codes if the library fails.
-
-The transport library may also include basic device information, such as the
-device model, Android version, locale and network type. These reports do not
-include camera images, video, hand positions or account information, and the
-developer of Laser Bird does not receive them. Google handles this
-information under the [Google Privacy Policy](https://policies.google.com/privacy).
+Laser Bird is suitable for all ages, including children. Because the app
+collects no information from anyone, it collects no information from
+children.
 
 ## Google Play
 
 Google Play may collect information when you download and use apps, such as
-install counts, crash reports and device information, under Google's own
-privacy policy. The developer sees only aggregated statistics in the Google
-Play Console.
-
-## Children
-
-Laser Bird is not directed at children under 13 and does not knowingly
-collect personal information from anyone.
+install counts, crash reports and device information, under the
+[Google Privacy Policy](https://policies.google.com/privacy). The developer
+sees only aggregated statistics in the Google Play Console.
 
 ## Changes to this policy
 

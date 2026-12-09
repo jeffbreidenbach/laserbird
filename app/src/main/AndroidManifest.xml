@@ -14,13 +14,24 @@
     ~ See the License for the specific language governing permissions and
     ~ limitations under the License.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Declare features -->
     <uses-feature android:name="android.hardware.camera" />
 
     <!-- Declare permissions -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Laser Bird works entirely offline. MediaPipe bundles Google's
+         datatransport library to upload usage statistics and has no switch to
+         turn that off, so strip the network permissions it adds. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
 
     <application
         android:allowBackup="false"
@@ -31,6 +42,16 @@
         android:supportsRtl="true"
         android:taskAffinity=""
         android:theme="@style/AppTheme">
+
+        <!-- Also unregister datatransport's upload backend, so any queued
+             MediaPipe usage reports are discarded instead of retried. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="merge">
+            <meta-data
+                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+                tools:node="remove" />
+        </service>
 
         <activity
             android:name=".MainActivity"
