@@ -74,8 +74,18 @@ android {
             if (canSignRelease) {
                 signingConfig = signingConfigs.release
             }
-            minifyEnabled = false
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
+        }
+        // Same as release (R8 on) but signed with the debug key and installable
+        // alongside the Play copy, for testing minified builds on a device.
+        releaseTest {
+            initWith release
+            signingConfig = signingConfigs.debug
+            applicationIdSuffix = ".rtest"
+            versionNameSuffix = "-rtest"
+            matchingFallbacks = ['release']
         }
     }
     compileOptions {
