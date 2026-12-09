@@ -30,6 +30,10 @@ Open this directory in Android Studio and click Run, or from the command line:
 The `hand_landmarker.task` model is downloaded into `app/src/main/assets/`
 automatically on the first build by `app/download_tasks.gradle`.
 
+## Privacy
+
+See the [privacy policy](PRIVACY.md).
+
 ## License
 
 Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
