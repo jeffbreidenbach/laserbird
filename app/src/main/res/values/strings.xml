@@ -20,7 +20,7 @@
 -->
 <resources>
     <string name="app_name">Laser Bird</string>
-    <string name="privacy_policy">Privacy</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_url" translatable="false">https://github.com/jeffbreidenbach/laserbird/blob/main/PRIVACY.md</string>
 
 </resources>
