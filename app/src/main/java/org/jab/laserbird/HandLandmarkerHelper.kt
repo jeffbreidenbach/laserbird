@@ -50,6 +50,9 @@ class HandLandmarkerHelper(
     // If the Hand Landmarker will not change, a lazy val would be preferable.
     private var handLandmarker: HandLandmarker? = null
 
+    // Reused camera frame copy; only touched on the analysis thread.
+    private var frameBuffer: Bitmap? = null
+
     init {
         setupHandLandmarker()
     }
@@ -157,33 +160,31 @@ class HandLandmarkerHelper(
         }
         val frameTime = SystemClock.uptimeMillis()
 
-        // Copy out RGB bits from the frame to a bitmap buffer
-        val bitmapBuffer =
-            Bitmap.createBitmap(
-                imageProxy.width,
-                imageProxy.height,
-                Bitmap.Config.ARGB_8888
-            )
+        // Copy the RGBA pixels out of the camera frame. The buffer is reused
+        // across frames; only the rotated copy below goes to MediaPipe, which
+        // may still be using it after this function returns.
+        val width = imageProxy.width
+        val height = imageProxy.height
+        val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+        val bitmapBuffer = frameBuffer
+            ?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                .also { frameBuffer = it }
         imageProxy.use { bitmapBuffer.copyPixelsFromBuffer(imageProxy.planes[0].buffer) }
-        imageProxy.close()
 
         val matrix = Matrix().apply {
             // Rotate the frame received from the camera to be in the same direction as it'll be shown
-            postRotate(imageProxy.imageInfo.rotationDegrees.toFloat())
+            postRotate(rotationDegrees.toFloat())
 
             // flip image if user use front camera
             if (isFrontCamera) {
-                postScale(
-                    -1f,
-                    1f,
-                    imageProxy.width.toFloat(),
-                    imageProxy.height.toFloat()
-                )
+                postScale(-1f, 1f, width.toFloat(), height.toFloat())
             }
         }
+        // Quarter turns and mirroring map pixels exactly, so no filtering is
+        // needed and the result is identical.
         val rotatedBitmap = Bitmap.createBitmap(
-            bitmapBuffer, 0, 0, bitmapBuffer.width, bitmapBuffer.height,
-            matrix, true
+            bitmapBuffer, 0, 0, width, height, matrix, rotationDegrees % 90 != 0
         )
 
         // Convert the input Bitmap object to an MPImage object to run inference
