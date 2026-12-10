@@ -256,7 +256,7 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         axis: Pair<Float, Float>
     ): Pair<Float, Float> {
         var min = Float.MAX_VALUE
-        var max = Float.MIN_VALUE
+        var max = -Float.MAX_VALUE
         for (point in polygon) {
             val projection = point.first * axis.first + point.second * axis.second
             if (projection < min) min = projection
@@ -276,68 +276,53 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         }
     }
 
+    // One laser's geometry for this frame.
+    private class Laser(
+        val handId: Int,
+        val centerX: Float,
+        val centerY: Float,
+        val bladeHeight: Float,
+        val hiltCorners: List<Pair<Float, Float>>,
+        val bladeCorners: List<Pair<Float, Float>>,
+    )
+
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
-        results?.let { handLandmarkerResult ->
-            val landmarksList = handLandmarkerResult.landmarks()
-            val worldLandmarksList = handLandmarkerResult.worldLandmarks()
-            val bladePolygons = mutableListOf<List<Pair<Float, Float>>>()
-            if (landmarksList.size == 2) {
-                for (handId in landmarksList.indices) {
-                    val landmark = landmarksList[handId]
-                    val worldLandmark = worldLandmarksList[handId]
-                    val extendedFinger = isFingerExtended(worldLandmark)
-                    if (extendedFinger != null) {
-                        val fingerTip = landmark[extendedFinger]
-                        if (shouldPlaySound(handId, fingerTip)) {
-                            playMovementSound(handId)
-                        }
-                        val bladePolygon = drawLaser(
-                            canvas,
-                            fingerTip,
-                            calculateFingerAngle(landmark, extendedFinger),
-                            handId
-                        )
-                        bladePolygons.add(bladePolygon)
-                    }
-                }
+        val handLandmarkerResult = results ?: return
+        val landmarksList = handLandmarkerResult.landmarks()
+        val worldLandmarksList = handLandmarkerResult.worldLandmarks()
 
-                // Check if blades are touching
-                if (bladePolygons.size == 2 && areBladesTouching(
-                        bladePolygons[0],
-                        bladePolygons[1]
-                    )
-                ) {
-                    sparkPaint.maskFilter = BlurMaskFilter(50f, BlurMaskFilter.Blur.NORMAL)
-                    sparkPaint.color = Color.rgb(128, 0, 128)
-                    playClashSound()
-                    return
-                } else {
-                    sparkPaint.maskFilter = BlurMaskFilter(100f, BlurMaskFilter.Blur.NORMAL)
-                    sparkPaint.color = Color.WHITE
-                }
-            } else {
-                // Handle zero or single hand case
-                for (handId in landmarksList.indices) {
-                    val landmark = landmarksList[handId]
-                    val worldLandmark = worldLandmarksList[handId]
-                    val extendedFinger = isFingerExtended(worldLandmark)
-                    if (extendedFinger != null) {
-                        val fingerTip = landmark[extendedFinger]
-                        if (shouldPlaySound(handId, fingerTip)) {
-                            playMovementSound(handId)
-                        }
-                        drawLaser(
-                            canvas,
-                            fingerTip,
-                            calculateFingerAngle(landmark, extendedFinger),
-                            handId
-                        )
-                    }
-                }
+        // Work out every laser first, so the clash is known before anything
+        // is drawn and the sparks always match the current frame.
+        val lasers = mutableListOf<Laser>()
+        for (handId in landmarksList.indices) {
+            val landmark = landmarksList[handId]
+            val extendedFinger = isFingerExtended(worldLandmarksList[handId]) ?: continue
+            val fingerTip = landmark[extendedFinger]
+            if (shouldPlaySound(handId, fingerTip)) {
+                playMovementSound(handId)
             }
+            lasers.add(
+                computeLaser(fingerTip, calculateFingerAngle(landmark, extendedFinger), handId)
+            )
         }
+
+        val clashing = lasers.size == 2 &&
+                areBladesTouching(lasers[0].bladeCorners, lasers[1].bladeCorners)
+        if (clashing) {
+            sparkPaint.maskFilter = clashSparkBlur
+            sparkPaint.color = Color.rgb(128, 0, 128)
+            playClashSound()
+        } else {
+            sparkPaint.maskFilter = normalSparkBlur
+            sparkPaint.color = Color.WHITE
+        }
+
+        lasers.forEach { drawLaser(canvas, it) }
     }
+
+    private val normalSparkBlur = BlurMaskFilter(100f, BlurMaskFilter.Blur.NORMAL)
+    private val clashSparkBlur = BlurMaskFilter(50f, BlurMaskFilter.Blur.NORMAL)
 
     private val hiltPaint = Paint().apply {
         style = Paint.Style.FILL
@@ -349,12 +334,11 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         maskFilter = BlurMaskFilter(10f, BlurMaskFilter.Blur.NORMAL)
     }
 
-    private fun drawLaser(
-        canvas: Canvas,
+    private fun computeLaser(
         handPosition: NormalizedLandmark,
         angle: Float,
         handId: Int
-    ): List<Pair<Float, Float>> {
+    ): Laser {
         val centerX = handPosition.x() * imageWidth * scaleFactor
         val centerY = handPosition.y() * imageHeight * scaleFactor
 
@@ -372,14 +356,23 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
             Pair(centerX - hiltWidth / 2, centerY + hiltHeight)
         ).map { rotatePoint(it.first, it.second, centerX, centerY, angle) }
 
-
-
         val bladeCorners = listOf(
             Pair(centerX - bladeWidth / 2, centerY),
             Pair(centerX + bladeWidth / 2, centerY),
             Pair(centerX + bladeWidth / 2, centerY - bladeHeight),
             Pair(centerX - bladeWidth / 2, centerY - bladeHeight)
         ).map { rotatePoint(it.first, it.second, centerX, centerY, angle) }
+
+        return Laser(handId, centerX, centerY, bladeHeight, hiltCorners, bladeCorners)
+    }
+
+    private fun drawLaser(canvas: Canvas, laser: Laser) {
+        val handId = laser.handId
+        val centerX = laser.centerX
+        val centerY = laser.centerY
+        val bladeHeight = laser.bladeHeight
+        val hiltCorners = laser.hiltCorners
+        val bladeCorners = laser.bladeCorners
 
         // Set hilt color
         hiltPaint.color = if (handId == 0) Color.rgb(12, 20, 45) else Color.rgb(43, 5, 8)
@@ -415,8 +408,6 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
             val randomY = r * (bottomRight.second - topLeft.second) + topLeft.second
             canvas.drawCircle(randomX, randomY, sparkRadius, sparkPaint)
         }
-
-        return bladeCorners
     }
 
     // Each hand has its own sound; a new movement restarts it from the
