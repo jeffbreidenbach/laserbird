@@ -31,7 +31,10 @@ import kotlin.math.max
 import kotlin.math.min
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.components.containers.Landmark
-import android.media.MediaPlayer
+import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
+import android.media.SoundPool
+import android.os.SystemClock
 import android.util.Log
 import android.graphics.BlurMaskFilter
 import android.graphics.LinearGradient
@@ -149,24 +152,57 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
 
 // =======================
 
-    private val soundMap = mapOf(
-        "laser_1" to R.raw.laser_1,
-        "laser_clash" to R.raw.laser_clash,
-        "laser_move" to R.raw.laser_move
-    )
+    // Sound effects play through SoundPool, which decodes them into memory once
+    // and starts them with very little delay. MediaPlayer, used previously,
+    // took a long time to start and blocked the UI thread while restarting.
+    private var soundPool: SoundPool? = null
+    private var moveSoundId = 0      // hand 0
+    private var laser1SoundId = 0    // hand 1
+    private var clashSoundId = 0
+    private var clashDurationMs = 0L
+    private var clashEndsAt = 0L
+    private val handStreamIds = mutableMapOf<Int, Int>()
 
-    private val mediaPlayers = mutableMapOf<String, MediaPlayer>()
-
-    init {
-        preloadSounds() // Preload sounds during initialization
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        soundPool = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(attributes)
+            .build()
+            .also { pool ->
+                moveSoundId = pool.load(context, R.raw.laser_move, 1)
+                laser1SoundId = pool.load(context, R.raw.laser_1, 1)
+                clashSoundId = pool.load(context, R.raw.laser_clash, 1)
+            }
+        clashDurationMs = soundDurationMs(R.raw.laser_clash)
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        mediaPlayers.values.forEach { it.release() }
-        mediaPlayers.clear()
-        handMediaPlayers.values.forEach { it.release() }
-        handMediaPlayers.clear()
+        soundPool?.release()
+        soundPool = null
+        handStreamIds.clear()
+        clashEndsAt = 0L
+    }
+
+    private fun soundDurationMs(resId: Int): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            resources.openRawResourceFd(resId).use { fd ->
+                retriever.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+            }
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+        } catch (e: Exception) {
+            Log.e("SoundPool", "Could not read sound duration", e)
+            0L
+        } finally {
+            retriever.release()
+        }
     }
 
     private fun rotatePoint(
@@ -230,38 +266,13 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
     }
 
 
-    private var movementMediaPlayer: MediaPlayer? = null
-    private var clashMediaPlayer: MediaPlayer? = null
-
-    private fun preloadSounds() {
-        soundMap.forEach { (key, resId) ->
-            try {
-                mediaPlayers[key] = MediaPlayer.create(context, resId)
-            } catch (e: Exception) {
-                Log.e("MediaPlayerError", "Failed to preload sound: $key", e)
-            }
-        }
-        movementMediaPlayer = MediaPlayer.create(context, R.raw.laser_move)
-        clashMediaPlayer = MediaPlayer.create(context, R.raw.laser_clash)
-    }
-
+    // The clash sound plays to the end before it can start again.
     private fun playClashSound() {
-        clashMediaPlayer?.let { player ->
-            try {
-                if (!player.isPlaying) {
-                    movementMediaPlayer?.let { movementPlayer ->
-                        if (movementPlayer.isPlaying) {
-                            movementPlayer.stop() // Stop movement sound
-                            movementPlayer.prepare() // Prepare it for future use
-                        }
-                    }
-                    player.seekTo(0)
-                    player.start()
-                } else {
-                }
-            } catch (e: Exception) {
-                Log.e("MediaPlayerError", "Error playing clash sound", e)
-            }
+        val pool = soundPool ?: return
+        val now = SystemClock.uptimeMillis()
+        if (now < clashEndsAt) return
+        if (pool.play(clashSoundId, 1f, 1f, 1, 0, 1f) != 0) {
+            clashEndsAt = now + clashDurationMs
         }
     }
 
@@ -408,26 +419,14 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         return bladeCorners
     }
 
-    private val handMediaPlayers = mutableMapOf<Int, MediaPlayer>()
-
+    // Each hand has its own sound; a new movement restarts it from the
+    // beginning.
     private fun playMovementSound(handId: Int) {
-        val soundResId = if (handId == 0) R.raw.laser_move else R.raw.laser_1
-
-        // Get or create the MediaPlayer for the specific hand
-        val player = handMediaPlayers.getOrPut(handId) {
-            MediaPlayer.create(context, soundResId)
-        }
-
-        try {
-            if (player.isPlaying) {
-                player.stop() // Stop the current sound for this hand
-                player.prepare() // Prepare the player for the next sound
-            }
-            player.seekTo(0)
-            player.start()
-        } catch (e: Exception) {
-            Log.e("MediaPlayerError", "Error playing movement sound for hand $handId", e)
-        }
+        val pool = soundPool ?: return
+        val soundId = if (handId == 0) moveSoundId else laser1SoundId
+        handStreamIds[handId]?.let { pool.stop(it) }
+        val streamId = pool.play(soundId, 1f, 1f, 1, 0, 1f)
+        if (streamId != 0) handStreamIds[handId] = streamId
     }
 
     private val sparkPaint = Paint().apply {
