@@ -35,14 +35,4 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <ImageButton
-        android:id="@+id/privacy_link"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="bottom|start"
-        android:layout_margin="@dimen/privacy_link_margin"
-        android:alpha="0.6"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/privacy_policy"
-        android:src="@drawable/ic_info_outline" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

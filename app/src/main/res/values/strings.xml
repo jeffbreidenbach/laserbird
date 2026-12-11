@@ -20,7 +20,8 @@
 -->
 <resources>
     <string name="app_name">Laser Bird</string>
-    <string name="privacy_policy">Privacy policy</string>
-    <string name="privacy_policy_url" translatable="false">https://github.com/jeffbreidenbach/laserbird/blob/main/PRIVACY.md</string>
+    <string name="safety_notice">Look around before you play. Make sure you have space to move and nothing is in your way.</string>
+    <string name="privacy_summary">Laser Bird collects no data. Camera images stay on your phone.</string>
+    <string name="start">Start</string>
 
 </resources>
