@@ -11,7 +11,9 @@ see [NOTICE](NOTICE) for attribution. This project is not affiliated with or
 endorsed by Google.
 
 <p align="center">
-  <img src="docs/screenshot.jpg" alt="Laser Bird showing a red and a blue laser beam from two fingertips" width="300">
+  <img src="docs/screenshot-1.jpg" alt="A blue laser beam from a raised fingertip in front of a relief map" width="250">
+  <img src="docs/screenshot-2.jpg" alt="A blue and a red laser beam from two fingertips in front of autumn trees" width="250">
+  <img src="docs/screenshot-3.jpg" alt="A laser beam with purple sparks from a fingertip in front of a pine tree" width="250">
 </p>
 
 ## Building
